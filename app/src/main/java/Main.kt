@@ -80,6 +80,7 @@ class Main : Activity(), Player.Listener {
                 ).apply { setMargins(dp(4), dp(6), dp(4), dp(6)) })
             }
         label("SWAG   /   PLAYER", 15, lime).letterSpacing = .16f
+        action(column, "Поиск в YouTube Music") { startActivity(Intent(this, MusicSearch::class.java)) }
         column.addView(ImageView(this).apply { setImageResource(R.drawable.icon) }, dp(if (compact) 84 else 168), dp(if (compact) 84 else 168))
         titleView = label("Твоя музыка", 26, Color.WHITE).apply {
             maxLines = 2
