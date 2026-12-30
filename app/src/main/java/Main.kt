@@ -105,6 +105,20 @@ class Main : Activity(), Player.Listener {
         action(column, "Открыть музыку") { pick() }
         updates = action(column, "Проверить обновления") { checkUpdate(false) }
         label("Версия ${info.versionName}", 12, Color.GRAY)
+        val prefs = getPreferences(0)
+        if (System.currentTimeMillis() - prefs.getLong("check", 0) > 21600000L) {
+            prefs.edit().putLong("check", System.currentTimeMillis()).apply()
+            checkUpdate(true)
+        }
+        try {
+            connectPlayer()
+        } catch (error: RuntimeException) {
+            android.util.Log.e("SWAG", "Media session initialization failed", error)
+            details.text = "Плеер недоступен. Проверь обновления"
+        }
+    }
+
+    private fun connectPlayer() {
         val future = MediaController.Builder(this, SessionToken(this, ComponentName(this, AudioEngine::class.java))).buildAsync()
         future.addListener({
             if (!isDestroyed && !isFinishing) runCatching {
@@ -114,11 +128,6 @@ class Main : Activity(), Player.Listener {
             }.onFailure { message("Ошибка подключения к плееру") }
         }, androidx.core.content.ContextCompat.getMainExecutor(this))
         release = { MediaController.releaseFuture(future) }
-        val prefs = getPreferences(0)
-        if (System.currentTimeMillis() - prefs.getLong("check", 0) > 21600000L) {
-            prefs.edit().putLong("check", System.currentTimeMillis()).apply()
-            checkUpdate(true)
-        }
     }
 
     private var release: () -> Unit = {}

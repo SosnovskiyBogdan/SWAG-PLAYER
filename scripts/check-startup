@@ -1,0 +1,14 @@
+#!/usr/bin/env python3
+"""Check the packaged service declaration required by SessionToken."""
+import re
+import subprocess
+import sys
+
+apk = sys.argv[1]
+manifest = subprocess.check_output(["aapt", "dump", "xmltree", apk, "AndroidManifest.xml"], text=True)
+services = re.findall(r"^      E: service .*?(?=^      E: |\Z)", manifest, re.M | re.S)
+if not any('"com.bogdash.engine.AudioEngine"' in service and
+           re.search(r'E: intent-filter.*?E: action.*?"androidx.media3.session.MediaSessionService"', service, re.S)
+           for service in services):
+    sys.exit("AudioEngine not discoverable by Media3")
+print("Media3 service declaration OK")
