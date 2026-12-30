@@ -1,0 +1,10 @@
+apply plugin: 'com.android.library'
+android {
+    namespace 'com.bogdash.engine'
+    compileSdk 37
+    defaultConfig { minSdk 26 }
+}
+dependencies {
+    api 'androidx.media3:media3-session:1.7.1'
+    implementation 'androidx.media3:media3-exoplayer:1.7.1'
+}

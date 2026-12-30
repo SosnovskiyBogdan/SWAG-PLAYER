@@ -1,0 +1,17 @@
+apply plugin: 'com.android.application'
+android {
+    namespace 'com.bogdash.swagplayer'
+    compileSdk 37
+    defaultConfig {
+        minSdk 26
+        targetSdk 37
+        versionCode 1
+        versionName '0.1.0'
+    }
+}
+dependencies {
+    testImplementation "junit:junit:4.13.2"
+    testImplementation "org.json:json:20240303"
+    implementation project(':engine')
+    implementation 'androidx.core:core:1.16.0'
+}

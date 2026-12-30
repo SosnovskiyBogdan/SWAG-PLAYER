@@ -1,0 +1,3 @@
+dependencyResolutionManagement { repositories { google(); mavenCentral() } }
+rootProject.name = 'SWAG-PLAYER'
+include ':app', ':engine'
