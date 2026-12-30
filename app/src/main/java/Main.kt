@@ -34,15 +34,25 @@ class Main : Activity(), Player.Listener {
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
+        val config = resources.configuration
+        val compact = config.screenHeightDp < 700 || config.fontScale > 1.25f
+        val margin = dp(maxOf(if (config.screenWidthDp < 370) 12 else 24, (config.screenWidthDp - 480) / 2))
         val column = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setPadding(dp(24), dp(54), dp(24), dp(54))
+            setPadding(margin, dp(18), margin, dp(18))
         }
         setContentView(ScrollView(this).apply {
             isFillViewport = true
             setBackgroundColor(dark)
             addView(column)
+            androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(this) { v, insets ->
+                val types = androidx.core.view.WindowInsetsCompat.Type.systemBars() or
+                    androidx.core.view.WindowInsetsCompat.Type.displayCutout()
+                val bars = insets.getInsets(types)
+                v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+                insets
+            }
         })
         fun label(value: String, size: Int, ink: Int) = TextView(this).apply {
             text = value
@@ -56,6 +66,9 @@ class Main : Activity(), Player.Listener {
             Button(this).apply {
                 text = value
                 isAllCaps = false
+                setPadding(dp(4), 0, dp(4), 0)
+                maxLines = 1
+                setAutoSizeTextTypeUniformWithConfiguration(11, 16, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
                 setTextColor(if (bright) dark else Color.WHITE)
                 background = GradientDrawable().apply {
                     cornerRadius = dp(28).toFloat()
@@ -67,7 +80,7 @@ class Main : Activity(), Player.Listener {
                 ).apply { setMargins(dp(4), dp(6), dp(4), dp(6)) })
             }
         label("SWAG   /   PLAYER", 15, lime).letterSpacing = .16f
-        column.addView(ImageView(this).apply { setImageResource(R.drawable.icon) }, dp(168), dp(168))
+        column.addView(ImageView(this).apply { setImageResource(R.drawable.icon) }, dp(if (compact) 84 else 168), dp(if (compact) 84 else 168))
         titleView = label("Твоя музыка", 26, Color.WHITE).apply {
             maxLines = 2
             setTypeface(null, Typeface.BOLD)
@@ -102,6 +115,25 @@ class Main : Activity(), Player.Listener {
             }
         }
         action(row, "Далее") { player?.seekToNextMediaItem() }
+        action(column, "Очередь") {
+            val p = player
+            if (p == null || p.mediaItemCount == 0) message("Сначала выбери музыку")
+            else {
+                val tracks = Array(p.mediaItemCount) { i ->
+                    val item = p.getMediaItemAt(i)
+                    "${i + 1}   ${item.mediaMetadata.title ?: item.mediaId}"
+                }
+                AlertDialog.Builder(this).setTitle("Очередь · ${tracks.size}")
+                    .setSingleChoiceItems(tracks, p.currentMediaItemIndex) { dialog, index ->
+                        dialog.dismiss()
+                        if (index < p.mediaItemCount) {
+                            p.seekToDefaultPosition(index)
+                            if (p.playbackState == Player.STATE_IDLE) p.prepare()
+                            p.play()
+                        }
+                    }.show()
+            }
+        }
         action(column, "Открыть музыку") { pick() }
         updates = action(column, "Проверить обновления") { checkUpdate(false) }
         label("Версия ${info.versionName}", 12, Color.GRAY)
@@ -124,17 +156,33 @@ class Main : Activity(), Player.Listener {
             if (!isDestroyed && !isFinishing) runCatching {
                 player = future.get().also { it.addListener(this) }
                 openPending()
-                tick.run()
+                refresh()
             }.onFailure { message("Ошибка подключения к плееру") }
         }, androidx.core.content.ContextCompat.getMainExecutor(this))
         release = { MediaController.releaseFuture(future) }
     }
 
     private var release: () -> Unit = {}
+    private var visible = false
+    override fun onStart() {
+        super.onStart()
+        visible = true
+        refresh()
+    }
+    override fun onStop() {
+        visible = false
+        seek.removeCallbacks(tick)
+        super.onStop()
+    }
+    override fun onEvents(player: Player, events: Player.Events) = refresh()
+    private fun refresh() {
+        seek.removeCallbacks(tick)
+        if (visible) tick.run()
+    }
     private val tick = object : Runnable {
         override fun run() {
             render()
-            seek.postDelayed(this, 500)
+            if (visible && player?.isPlaying == true) seek.postDelayed(this, 500)
         }
     }
     private fun render() {
@@ -173,7 +221,14 @@ class Main : Activity(), Player.Listener {
     private fun openPending() {
         val p = player ?: return
         if (pending.isEmpty()) return
-        p.setMediaItems(pending.map {
+        val selected = pending
+        val resolver = applicationContext.contentResolver
+        thread {
+            selected.forEach { uri ->
+                runCatching { resolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+            }
+        }
+        p.setMediaItems(selected.map {
             MediaItem.Builder().setUri(it).setMediaId(it.lastPathSegment?.substringAfterLast('/') ?: "Трек").build()
         })
         pending = emptyList()
