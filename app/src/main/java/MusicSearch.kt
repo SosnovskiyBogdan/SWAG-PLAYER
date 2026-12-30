@@ -50,7 +50,7 @@ class MusicSearch : Activity() {
             setOnClickListener { finish() }
         })
         input = EditText(this).apply {
-            hint = "Трек или исполнитель"
+            hint = "Трек, исполнитель или ссылка"
             setSingleLine()
             filters = arrayOf(InputFilter.LengthFilter(160))
             imeOptions = EditorInfo.IME_ACTION_SEARCH
@@ -73,7 +73,7 @@ class MusicSearch : Activity() {
         root.addView(status)
         list = ListView(this).apply {
             setOnItemClickListener { _, _, position, _ ->
-                hits.getOrNull(position)?.let { open(Catalog.watch(it.id)) }
+                if (position in hits.indices) play(position)
             }
         }
         root.addView(list, LinearLayout.LayoutParams(-1, 0, 1f))
@@ -92,6 +92,14 @@ class MusicSearch : Activity() {
         })
         search(false)
         input.requestFocus()
+    }
+
+    private fun play(position: Int) {
+        startActivity(Intent(this, OnlinePlayer::class.java).apply {
+            putStringArrayListExtra("ids", ArrayList(hits.map { it.id }))
+            putStringArrayListExtra("titles", ArrayList(hits.map { it.title.take(180) }))
+            putExtra("index", position)
+        })
     }
 
     private fun open(url: String) {
@@ -116,8 +124,23 @@ class MusicSearch : Activity() {
         hits = emptyList()
         list.adapter = null
         external.isEnabled = q.isNotEmpty()
+        val video = VideoLink.parse(q)
+        if (video != null) {
+            showHits(listOf(Hit(video, "Открыть трек", "YouTube · по ссылке")))
+            external.text = "Открыть в YouTube Music"
+            external.setOnClickListener { open(Catalog.watch(video)) }
+            if (now) play(0)
+            return
+        }
+        external.text = "Открыть поиск в YouTube Music"
+        external.setOnClickListener { open(Catalog.searchUrl(q)) }
+        if (q.startsWith("https://") || q.startsWith("http://")) {
+            external.isEnabled = false
+            status.text = "Вставь ссылку на отдельный трек YouTube или YouTube Music"
+            return
+        }
         if (q.length < 2) {
-            status.text = "От двух символов запрос отправляется в YouTube Music. Трек откроется в приложении сервиса или браузере."
+            status.text = "От двух символов запрос отправляется в YouTube Music. Можно вставить ссылку на трек."
             return
         }
         cache.get(q)?.let { showHits(it); return }
@@ -148,7 +171,7 @@ class MusicSearch : Activity() {
     private fun showHits(rows: List<Hit>) {
         hits = rows
         status.text = if (rows.isEmpty()) "Нет треков. Попробуй другой запрос или открой полный поиск."
-            else "Треки · ${rows.size}    /    Слушать в YouTube Music ↗"
+            else "Треки · ${rows.size}    /    Слушать здесь"
         list.adapter = object : ArrayAdapter<Hit>(this, android.R.layout.simple_list_item_2, android.R.id.text1, rows) {
             override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
                 val view = super.getView(position, convertView, parent)

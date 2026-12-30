@@ -6,6 +6,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"/>
     <application android:label="SWAG PLAYER" android:theme="@android:style/Theme.Material.NoActionBar"
         android:icon="@drawable/icon" android:usesCleartextTraffic="false">
+        <activity android:name=".OnlinePlayer" android:exported="false"/>
         <activity android:name=".MusicSearch" android:exported="false" android:windowSoftInputMode="adjustResize"/>
         <activity android:name=".Main" android:exported="true">
             <intent-filter>
