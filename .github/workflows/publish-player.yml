@@ -1,0 +1,19 @@
+name: Publish signed player 5
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify the signed file
+        run: |
+          curl -fsSL --retry 3 https://raw.githubusercontent.com/SosnovskiyBogdan/SWAG-PLAYER/10d468d40ae7e6c3efe3306507be565d1332338f/SWAG-PLAYER-5.apk -o SWAG-PLAYER-5.apk
+          echo 'a5631336fa2dc2441463555328e448c67bd7f38e68342dbf91fe2e29392ffea6  SWAG-PLAYER-5.apk' | sha256sum -c -
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs SWAG-PLAYER-5.apk | grep -Fx 'Signer #1 certificate SHA-256 digest: d49957120f8ed70287154f853878d66ca6319a3f89821baa534b5fde60f9cef2'
+      - name: Publish APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create v0.4.0 SWAG-PLAYER-5.apk -R "$GITHUB_REPOSITORY" --verify-tag --title 'SWAG PLAYER 0.4.0' --notes 'Выберите трек в поиске или вставьте ссылку YouTube Music и нажмите ▶ во встроенном плеере. Если встраивание недоступно, откройте оригинал кнопкой YouTube Music. Онлайн-плеер работает только на открытом экране.'
